@@ -1,0 +1,152 @@
+version: '3.8'
+
+# PowerShell Executor - Docker Compose Configuration
+# Secure, resilient PowerShell script execution environment
+
+services:
+  # Main PowerShell Executor Service
+  executor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: powershell-executor
+    restart: unless-stopped
+    
+    # Environment configuration
+    environment:
+      - EXECUTOR_MODE=${EXECUTOR_MODE:-single}
+      - SCRIPT_PATH=${SCRIPT_PATH:-/scripts/main.ps1}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_FORMAT=${LOG_FORMAT:-text}
+      - MAX_RETRIES=${MAX_RETRIES:-3}
+      - RETRY_DELAY=${RETRY_DELAY:-5}
+      - DEFAULT_TIMEOUT=${DEFAULT_TIMEOUT:-3600}
+      - HEALTH_CHECK_ENABLED=${HEALTH_CHECK_ENABLED:-true}
+      - HEALTH_CHECK_PORT=${HEALTH_CHECK_PORT:-8080}
+      - TZ=${TZ:-UTC}
+    
+    # Volume mounts
+    volumes:
+      - ./scripts:/scripts:ro              # Scripts (read-only for security)
+      - ./logs:/logs:rw                    # Log output
+      - ./config:/config:ro                # Configuration files
+      - ./output:/output:rw                # Script output
+    
+    # Port mappings
+    ports:
+      - "${HEALTH_PORT:-8080}:8080"
+    
+    # Health check configuration
+    healthcheck:
+      test: ["CMD", "pwsh", "-NoProfile", "-Command", "& /app/healthcheck.ps1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+    
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+
+  # Scheduled Execution Service (Optional)
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: powershell-scheduler
+    restart: unless-stopped
+    profiles:
+      - scheduled
+    
+    environment:
+      - EXECUTOR_MODE=scheduled
+      - SCRIPT_PATH=${SCHEDULED_SCRIPT:-/scripts/scheduled_task.ps1}
+      - SCHEDULE_CRON=${SCHEDULE_CRON:-0 * * * *}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - TZ=${TZ:-UTC}
+    
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./logs:/logs:rw
+      - ./config:/config:ro
+      - ./output:/output:rw
+    
+    healthcheck:
+      test: ["CMD", "pwsh", "-NoProfile", "-Command", "Get-Date"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Daemon Mode Service (Optional)
+  daemon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: powershell-daemon
+    restart: always
+    profiles:
+      - daemon
+    
+    environment:
+      - EXECUTOR_MODE=daemon
+      - HEALTH_CHECK_ENABLED=true
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - TZ=${TZ:-UTC}
+    
+    ports:
+      - "8081:8080"
+    
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./logs:/logs:rw
+      - ./config:/config:ro
+      - ./output:/output:rw
+    
+    healthcheck:
+      test: ["CMD", "pwsh", "-NoProfile", "-Command", "& /app/healthcheck.ps1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+# Named volumes (optional, for persistent data)
+volumes:
+  logs:
+    driver: local
+  output:
+    driver: local
+
+# Network configuration
+networks:
+  default:
+    name: executor-network
+    driver: bridge

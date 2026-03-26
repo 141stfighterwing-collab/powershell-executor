@@ -1,0 +1,15 @@
+{
+    "EXECUTOR_MODE": "single",
+    "LOG_LEVEL": "INFO",
+    "LOG_FORMAT": "text",
+    "LOG_MAX_SIZE_MB": 100,
+    "LOG_MAX_FILES": 30,
+    "MAX_RETRIES": 3,
+    "RETRY_DELAY": 5,
+    "DEFAULT_TIMEOUT": 3600,
+    "HEALTH_CHECK_ENABLED": true,
+    "HEALTH_CHECK_PORT": 8080,
+    "ALLOW_INSECURE": false,
+    "REQUIRE_SIGNATURE": false,
+    "SANDBOX_MODE": false
+}
